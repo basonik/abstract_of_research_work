@@ -1,0 +1,272 @@
+\documentclass[14pt]{article}
+\usepackage[14pt]{extsizes}
+\usepackage[utf8]{inputenc}
+\usepackage{tikz}
+\usepackage[T2A]{fontenc}
+\usepackage[english, russian]{babel}
+\usepackage[a4paper,left=30mm, right=10mm, top=20mm, bottom=20mm]{geometry}
+\usepackage{indentfirst, setspace}
+\setlength{\parindent}{1.25cm}
+\usepackage{tabularx, multirow}
+\usepackage[normalem]{ulem}
+\usepackage[style=russian]{csquotes}
+\usepackage{graphicx,wrapfig}
+\fontsize{12}{12}\selectfont
+\usepackage{amsmath,amsfonts,amssymb}
+\usepackage{mathtools}
+\usepackage{listings}
+\usepackage{algorithm}
+\floatname{algorithm}{Алгоритм}
+\usepackage{algpseudocode}
+\usepackage{caption}
+\renewcommand{\labelenumii}{\arabic{enumi}.\arabic{enumii}.}
+\renewcommand{\labelenumiii}{\arabic{enumi}.\arabic{enumii}.\arabic{enumiii}.}
+\renewcommand{\labelenumiv}{\arabic{enumi}.\arabic{enumii}.\arabic{enumiii}.\arabic{enumiv}.}
+\DeclareCaptionLabelSeparator{custom}{ --- }
+\captionsetup{labelsep=custom}
+\usepackage{pgfplots}
+\usepackage{enumitem}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{pdfpages}
+\pgfplotsset{compat=1.9}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{cite}
+\definecolor{linkcolor}{HTML}{000000} 
+\definecolor{urlcolor}{HTML}{000000} 
+\hypersetup{pdfstartview=FitH,linkcolor=linkcolor,urlcolor=urlcolor, colorlinks=true}
+\captionsetup[figure]{name=Рис.}
+
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{mathbbol}
+
+\newcommand{\Hcal}{\mathcal{H}}
+\newcommand{\Rbb}{\mathbb{R}}
+
+\begin{document}
+
+\section{Introduction and Problem Statement}
+
+The paper considers the task of minimizing a function $f : \mathcal{H} \to \mathbb{R}$, with an
+$L_f$-Lipschitz continuous gradient subject to $m$ nonempty compact convex
+constraints $(C_i)_{i \in I}$, where $I := \{1, 2, \ldots, m\}$.
+$\mathcal{H}$ is a real Hilbert space with inner product $\langle \, \cdot \mid \cdot \,
+\rangle$ and induced norm $\| \cdot \|$. The goal is to solve
+\begin{equation}
+    \underset{x \in \mathcal{H}}{\text{minimize}} \ f(x)
+    \quad \text{subject to} \quad
+    x \in \bigcap_{i \in I} C_i
+    \label{eq:main_problem}
+\end{equation}
+by using basic linear algebra operations, access to evaluating $\nabla f$, and
+evaluations of \textit{linear minimization oracles} (LMOs) for the individual
+constraints, given by
+\begin{equation}
+    (\forall i \in I) \quad
+    \mathrm{LMO}_{C_i} : \mathcal{H} \to C_i :
+    x \mapsto y \in \underset{v \in C_i}{\mathrm{argmin}} \
+    \langle v \mid x \rangle.
+    \label{eq:lmo}
+\end{equation}
+
+The main motivation for studying Frank-Wolfe alternatives to projection-based splitting algorithms is that the main Frank-Wolfe subroutines, LMOs, are oftentimes computationally cheaper than projections, particularly in high-dimensional settings.
+
+The main focus of this work is reducing the per-iteration complexity of the Split Conditional Gradient algorithm, while maintaining stationarity guarantees and convergence rates for solving \eqref{eq:main_problem}. To achieve this, the authors propose a \textbf{Block-Coordinate Frank-Wolfe Splitting Algorithm}. Unlike the original approach, which requires evaluating all $m$ LMOs at every iteration, the proposed method activates only a subset of components per iteration. This flexibility allows for leveraging a-priori knowledge about LMO runtimes and significantly reduces the per-iteration computational cost. Furthermore, the authors prove that this block-iterative scheme achieves an improved subsequential convergence rate of $\mathcal{O}\left(\frac{\sqrt{\ln t}}{t^{1/3}}\right)$ for both feasibility and the Frank-Wolfe gap, improving upon the previous state-of-the-art rate of $\mathcal{O}(1/t^{1/4})$.
+
+\section{Frank-Wolfe and Linear Minimization Oracles (LMO) --- Core concepts}
+Instead of projections,⁫ the authors utilize the Frank-Wolfe (Conditional Gradient) method, which replaces projections with Linear Minimization Oracles (LMOs). 
+\subsection{The Classical Frank--Wolfe Algorithm}
+
+As a starting point, recall the classical Frank--Wolfe (conditional gradient) method.
+Suppose $\mathcal{C}$ is a compact convex subset of a vector space and
+$f : \mathcal{C} \to \mathbb{R}$ is a convex, differentiable real-valued function.
+The algorithm solves the optimization problem
+\begin{equation*}
+    \underset{x \in \mathcal{C}}{\text{minimize}} \ f(x).
+\end{equation*}
+
+\medskip
+\noindent\textbf{Initialization.} Set $k \leftarrow 0$ and let $x_0 \in \mathcal{C}$.
+
+\begin{enumerate}
+    \item[\textbf{Step 1.}] \textit{Direction-finding subproblem.} Find $s_k$ that solves
+    \begin{equation*}
+        \underset{s \in \mathcal{C}}{\text{minimize}} \ \langle s \mid \nabla f(x_k) \rangle.
+    \end{equation*}
+    \textit{(Interpretation: we minimize the linear approximation of the problem obtained
+    from the first-order Taylor expansion of $f$ around $x_k$.)}
+
+    \item[\textbf{Step 2.}] \textit{Step-size selection.} Set $\gamma_k \leftarrow \dfrac{2}{k+2}$;
+    or, alternatively, find $\gamma_k$ minimizing
+    $f\bigl(x_k + \gamma_k (s_k - x_k)\bigr)$ subject to $0 \le \gamma_k \le 1$.
+
+    \item[\textbf{Step 3.}] \textit{Update.} Set
+    $x_{k+1} \leftarrow x_k + \gamma_k (s_k - x_k)$, increment $k \leftarrow k+1$,
+    and return to Step~1.
+\end{enumerate}
+
+Notice that Step~1 is precisely a linear minimization oracle,
+$s_k = \mathrm{LMO}_{\mathcal{C}}\bigl(\nabla f(x_k)\bigr)$: the method replaces the
+Euclidean projection of projected gradient descent by a \textit{linear} subproblem over
+$\mathcal{C}$. This projection-free structure is what makes Frank--Wolfe attractive for
+the constrained problem \eqref{eq:main_problem}, and it is the subroutine that
+Harsell and Woodstock later split across the blocks $C_i$.
+\paragraph{Remark (from the convex prototype to the nonconvex setting).}
+The presentation above is the classical \emph{convex} Frank--Wolfe method, shown here only
+to expose the role of the linear minimization oracle (Step~1). The paper of Harsell and
+Woodstock departs from this prototype in three ways, which we keep in mind throughout.
+First, the objective $f$ is \emph{nonconvex} and only assumed $L_f$-smooth, so function-value
+suboptimality $f(x)-f^\star$ is no longer a meaningful measure of stationarity; instead, the
+analysis is driven by the \emph{Frank--Wolfe gap} $\sup_{v\in C}\langle \nabla f(x)\mid x-v\rangle$,
+which vanishes exactly at stationary points. Second, the open-loop rule $\gamma_k=2/(k+2)$
+is specific to the convex case and is \emph{not} used here: the proposed algorithms employ a
+Frank--Wolfe \emph{short-step}
+$\gamma_i^t=\min\{1,\ \langle \nabla_i F_{\lambda_t}(x^t)\mid \langle x_i^t-v_i^t\rangle /
+((L_f+\lambda_t)\|x_i^t-v_i^t\|^2)\}$ (or an open-loop $\gamma_t=\Theta(1/\sqrt{t})$).
+Third, the feasible set is not a single convex body but an intersection $\bigcap_{i\in I}C_i$,
+handled via the product-space relaxation and one LMO per active block. Thus the convex scheme
+above should be read as the \emph{motivating template}: the block-coordinate contribution of the
+paper is precisely a refinement of how the LMO calls in Step~1 are scheduled across the blocks.
+
+\newpage
+\subsection{Linear Minimization Oracles (LMO)}
+
+The core subroutine that enables the Frank-Wolfe method is the \textit{Linear Minimization Oracle} (LMO). For a given compact convex constraint set $C_i \subset \mathcal{H}$ and a direction vector $g \in \mathcal{H}$ (which is typically the gradient $\nabla f(x)$), the LMO is formally defined as:
+\begin{equation}
+    \mathrm{LMO}_{C_i}(g) = \arg\min_{v \in C_i} \langle v \mid g \rangle.
+\end{equation}
+
+The primary advantage of utilizing LMOs instead of projection operators lies in computational complexity. Computing a Euclidean projection requires solving a constrained quadratic optimization problem ($\min_{v \in C} \|v - y\|^2$), which can be computationally expensive or even intractable for complex high-dimensional sets. In contrast, the LMO only requires solving a \textit{linear} optimization problem over the same set. For many structured sets arising in machine learning and signal processing, linear minimization is significantly cheaper and often admits a closed-form solution or highly efficient specialized algorithms.
+
+Furthermore, the LMO plays a central role in measuring stationarity for nonconvex problems. Since the objective function $f$ is nonconvex, the standard optimality criterion is the \textit{Frank-Wolfe gap}, which can be explicitly computed using the LMO output:
+\begin{equation}
+    \sup_{v \in C_i} \langle \nabla f(x) \mid x - v \rangle = \langle \nabla f(x) \mid x - \mathrm{LMO}_{C_i}(\nabla f(x)) \rangle.
+\end{equation}
+The algorithm is considered to have found a stationary point when this gap vanishes.
+
+In the context of the splitting algorithm proposed by Harsell and Woodstock, the LMO is the fundamental building block that is distributed across the constraints. While the original Split Conditional Gradient algorithm requires evaluating all $m$ LMOs at every iteration, the proposed block-coordinate approach activates only a subset of components $I_t \subset I$. This significantly reduces the per-iteration computational burden from $m$ LMOs to $|I_t|$ LMOs. Moreover, this flexibility allows for leveraging a-priori knowledge about LMO runtimes: computationally cheaper blocks can be updated multiple times between successive evaluations of more expensive LMOs, mirroring a Newton-Shamanskii type update.
+
+\section{The Original Splitting Approach}
+
+To handle the intersection of multiple constraints $\bigcap_{i \in I} C_i$ without 
+employing projections, Woodstock and Pokutta (2025) introduced a 
+\textit{product space reformulation}. The core idea is to lift the problem into 
+the product space $\mathcal{H} = \bigoplus_{i=1}^m \mathcal{H}$, where a point 
+is represented as a tuple $\mathbf{x} = (x_1, x_2, \dots, x_m)$ with each 
+$x_i \in \mathcal{H}$. The constraint that all components must coincide 
+(i.e., $x_1 = x_2 = \cdots = x_m$) is enforced by restricting the solution 
+to the \textit{diagonal subspace}
+\begin{equation}
+    \mathcal{D} = \left\{ (x_1, \dots, x_m) \in \mathcal{H} \;\middle|\; 
+    x_1 = x_2 = \cdots = x_m \right\}.
+\end{equation}
+
+Let $\{\omega_i\}_{i=1}^m \subset (0, 1]$ be convex weights satisfying 
+$\sum_{i=1}^m \omega_i = 1$. The \textit{averaging operator} 
+$A : \mathcal{H} \to \mathcal{H}$ is defined by 
+$A\mathbf{x} = \sum_{i=1}^m \omega_i x_i$, and the projection onto $\mathcal{D}$ 
+is given by $\operatorname{Proj}_{\mathcal{D}} = A^* A$, which simply repeats 
+the weighted average in every component. A key property of this construction 
+is that $\mathbf{x}$ solves the product-space problem
+\begin{equation}
+    \min_{\mathbf{x} \in \mathcal{D} \cap \left(\times_{i \in I} C_i\right)} 
+    f(A\mathbf{x})
+\end{equation}
+if and only if $A\mathbf{x}$ solves the original problem (1.1).
+
+Because enforcing the hard constraint $\mathbf{x} \in \mathcal{D}$ is difficult 
+within a Frank-Wolfe framework, the authors replace it with a 
+\textit{smoothed relaxation} using an iteration-dependent penalty parameter 
+$\lambda_t \geq 0$:
+\begin{equation}
+    \min_{\mathbf{x} \in \times_{i \in I} C_i} 
+    F_{\lambda_t}(\mathbf{x}) := f(A\mathbf{x}) + 
+    \frac{\lambda_t}{2} \operatorname{dist}^2_{\mathcal{D}}(\mathbf{x}).
+\end{equation}
+The penalty $\lambda_t$ is chosen to grow with $t$ (e.g., 
+$\lambda_t = \Theta(t^{1/4})$); this is necessary to ensure that the 
+components $x_i^t$ eventually converge to a common point in 
+$\bigcap_{i \in I} C_i$.
+
+The original \textit{Split Conditional Gradient} algorithm (Algorithm 1) 
+applies one Frank-Wolfe step to $F_{\lambda_t}$ at each iteration. Crucially, 
+it evaluates \textbf{all $m$ LMOs} at every iteration (lines 6--9), one for 
+each constraint $C_i$, to update all components simultaneously. This creates 
+a computational bottleneck when $m$ is large or when some LMOs are 
+significantly more expensive than others --- the very issue that the 
+block-coordinate variant of Harsell and Woodstock is designed to resolve.
+
+\section{The Proposed Improvement: Block-Coordinate Frank-Wolfe}
+
+Building upon the product space reformulation, the original Split Conditional Gradient algorithm (Algorithm 1) requires evaluating all $m$ LMOs at every iteration. While these updates can be performed in parallel, this poses a significant computational bottleneck when $m$ is large. Furthermore, in practical scenarios, the computational complexity of evaluating LMOs often varies significantly between different constraints $C_i$. In a synchronous parallel setting, faster processors are forced to idle while waiting for the slowest LMO to finish.
+
+\subsection{The Block-Coordinate Strategy (Algorithm 2)}
+To address this issue, Harsell and Woodstock propose a \textbf{Block-Coordinate Frank-Wolfe Splitting Algorithm} (Algorithm 2). The core idea is to reduce the per-iteration complexity by activating only a subset of components (a block) at each iteration. 
+
+At iteration $t$, the algorithm selects a non-empty subset of indices $I_t \subset I = \{1, \dots, m\}$. The update rule is modified as follows:
+\begin{itemize}
+    \item \textbf{Active blocks ($i \in I_t$):} The algorithm evaluates the LMO for the $i$-th constraint, $v_i^t = \mathrm{LMO}_{C_i}(\nabla f(x^t) + \lambda_t(x_i^t - x^t))$, computes a Frank-Wolfe short-step size $\gamma_i^t$, and updates the component: $x_i^{t+1} = x_i^t + \gamma_i^t(v_i^t - x_i^t)$.
+    \item \textbf{Inactive blocks ($i \notin I_t$):} The component remains unchanged, $x_i^{t+1} = x_i^t$, and no LMO evaluation is required.
+\end{itemize}
+
+The selection of the active blocks $I_t$ is governed by a mild and flexible assumption (Assumption 1 in the paper): there exists an integer $K \geq 1$ such that, for all iterations $t \in \mathbb{N}$,
+\begin{equation}
+    \bigcup_{k=0}^{K-1} I_{t+k} = I.
+\end{equation}
+This condition simply guarantees that every block is updated at least once within any window of $K$ consecutive iterations (an ``epoch''). It naturally encompasses common activation schemes such as cyclic, block-cyclic, and pseudorandom updates.
+
+\subsection{Key Advantages and Convergence Guarantees}
+The proposed block-iterative scheme offers two primary advantages over the full-activation approach:
+\begin{enumerate}
+    \item \textbf{Reduced Computational Cost:} The per-iteration complexity is reduced from $m$ LMOs to $|I_t|$ LMOs. In the extreme case where $I_t$ are singletons, only one LMO is evaluated per iteration.
+    \item \textbf{Flexibility and Heterogeneous LMOs:} The framework allows for leveraging a-priori knowledge about LMO runtimes. Computationally cheaper blocks can be updated multiple times between successive evaluations of more expensive LMOs. This mirrors a classical Newton-Shamanskii type update, where the most expensive computations are refreshed less frequently.
+\end{enumerate}
+
+Despite updating only a subset of blocks, the authors prove that the algorithm maintains strong stationarity guarantees for nonconvex settings. The main theoretical result (Theorem 2.10) establishes that both the distance to the feasible set ($\operatorname{dist}_{\mathcal{D}}(x^t)$) and the Frank-Wolfe gap subsequentially converge. Specifically, the algorithm achieves a convergence rate of:
+\begin{equation}
+    \mathcal{O}\left( \frac{K \sqrt{\ln t}}{t^{1/3}} \right).
+\end{equation}
+
+This result is highly significant for two reasons. First, the convergence rate is impacted by the block activation only through a multiplicative prefactor $K$. When all $m$ components are activated at every iteration ($K=1$), the algorithm recovers the full-activation regime with no theoretical slowdown. Second, the rate $\mathcal{O}(\sqrt{\ln t}/t^{1/3})$ (for $K=1$) is a notable improvement over the previous state-of-the-art rate of $\mathcal{O}(1/t^{1/4})$ established for the original Split Conditional Gradient algorithm. Up to logarithmic factors, it also matches the best-known rates for similar unconstrained weakly-convex problems.
+
+\section{Convergence Guarantees and Results}
+
+\subsection{Stationarity criteria and the role of the smoothed gap}
+Because $f$ is nonconvex, optimality is measured not by function-value suboptimality but by the \textit{Frank--Wolfe gap} and by \textit{feasibility}. The analysis is carried out on the smoothed relaxation \eqref{eq:relaxation} through the smoothed gap $G_{I,\lambda_t}(\mathbf{x}^t)$ of Definition 1.2, while the equality of gaps \eqref{eq:gap_equality} guarantees that vanishing of $G_{I,\lambda_t}$ controls the true Frank--Wolfe gap of \eqref{eq:main_problem} at $A\mathbf{x}^t$. A Slater-type constraint qualification is required to relate feasibility of the relaxation to feasibility of the original problem.
+
+Under that there exists a bounded linear regularity constant $\kappa>0$ with $\operatorname{dist}_{\mathcal{D}\cap \prod_i C_i}(\mathbf{x}) \le \kappa\,\operatorname{dist}_{\mathcal{D}}(\mathbf{x})$ (Lemma 2.7), which is the key bridge between the penalty term $\operatorname{dist}_{\mathcal{D}}^2$ and genuine feasibility.
+
+\subsection{Main convergence theorem}
+The central result is Theorem 2.10. Holding the penalty constant over each epoch, $\lambda_t = \lambda_0(\lfloor t/K\rfloor+1)^q$ with $q\in\,]0,\tfrac12[$, the \textit{average epoch Frank--Wolfe gap} satisfies, for all $n\ge 1$,
+\begin{multline}
+\frac{1}{n}\sum_{p=0}^{n-1} G_{I,\lambda_{pK}}(\mathbf{x}^{pK}) 
+\;\le\; \mathcal{O}\!\Biggl(\frac{K\,R^2(L_f+\lambda_0)+1}{n^{(1-q)/2}}\sqrt{H_0 + \tfrac{L_f^2\kappa^2}{\lambda_0} + qM(\ln n+1)} \\
+-\;\frac{1}{n}\sum_{p=0}^{n-1} A_{pK}\Biggr),
+\label{eq:thm210}
+\end{multline}
+
+where $H_0 := F_{\lambda_0}(\mathbf{x}^0)-\min F_{\lambda_0}(\prod_{i\in I}C_i)$ is a problem-dependent constant, $M<+\infty$ bounds the averaged gaps (Lemma 2.8), and
+\begin{equation}
+A_{pK} := \sum_{k=1}^{K-1} G_{I_{pK+k-1}\cap (I_{pK+k}\cup\cdots\cup I_{pK+K-1}),\,\lambda_{pK+k}}(\mathbf{x}^{pK+k}) \;\ge\; 0 .
+\end{equation}
+Consequently, there exists a subsequence $\{\mathbf{x}^{p_nK}\}_{n\in\mathbb{N}}$ along which both the feasibility residual $\operatorname{dist}_{\mathcal{D}}(\mathbf{x}^{p_nK})$ and the true Frank--Wolfe gaps of \eqref{eq:main_problem} at $\{A\mathbf{x}^{p_nK}\}$ converge to zero. Choosing $q=\tfrac13$ yields the headline rate
+\begin{equation}
+\mathcal{O}\!\left(\frac{\sqrt{\ln t}}{t^{1/3}}\right),
+\end{equation}
+and every accumulation point $\mathbf{x}^\ast$ of this subsequence produces a stationary point $A\mathbf{x}^\ast$ of the original problem \eqref{eq:main_problem}.
+
+\subsection{Impact of block activation: the prefactor $K$ and the bonus $A_t$}
+Two structural features of the block scheme are worth highlighting. First, as is standard for block-iterative methods \cite{8}, the block-activation constant from Assumption 1 enters the rate only as a \emph{multiplicative prefactor $K$}. When all $m$ components are activated at every iteration, Assumption 1 holds with $K=1$, so the proposed short-step variant recovers the full-activation regime \emph{with no theoretical slowdown}. Second, the term $A_{pK}\ge 0$ is \emph{subtracted} in \eqref{eq:thm210}: it aggregates partial smoothed gaps of blocks that are re-activated within a single epoch (Remark 2.4). Thus, whenever the schedule $I_t$ revisits components inside an epoch---the flexibility that the block scheme introduces---the convergence bound is \emph{improved}, a benefit that is invisible to the full-activation algorithm.
+
+\subsection{Comparison with the state of the art}
+The rate $\mathcal{O}(\sqrt{\ln t}/t^{1/3})$ is a genuine improvement over the previous best subsequential rate $\mathcal{O}(1/t^{1/4})$ for the Split Conditional Gradient method \cite{20}, and this holds even in the full-activation regime $K=1$. Up to logarithmic factors it matches the best-known $\mathcal{O}(1/t^{1/3})$ rate for the closely related unconstrained problem of smoothing a weakly convex composite \cite{5}. The exponent $q$ governs a trade-off: raising $q$ favours feasibility, lowering it favours optimality, and $q=\tfrac13$ balances the two (Remark 2.11).
+
+\subsection{Future work}
+The authors outline several extensions: numerical experiments; a backtracking line-search for the short-steps $\gamma_i^t$ to handle the case of unknown $L_f$; stochastic estimation of $\nabla f$; and adaptive selection of the penalty schedule $\lambda_t$.
+
+\subsection*{Conclusion}
+Harsell and Woodstock provide the first block-iterative Frank--Wolfe splitting scheme for nonconvex problems with intersecting convex constraints. By evaluating only $|I_t|$ LMOs per iteration under the mild epoch-coverage condition of Assumption 1, the algorithm reduces per-iteration cost, accommodates heterogeneous LMO runtimes via a Newton--Shamanskii-type update, and---rather remarkably---\emph{improves} the subsequential convergence rate to $\mathcal{O}(\sqrt{\ln t}/t^{1/3})$ for both feasibility and the Frank--Wolfe gap, with the block structure contributing a strictly non-negative bonus $A_t$ to the bound.
+
+\end{document}
